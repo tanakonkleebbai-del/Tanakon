@@ -1,41 +1,54 @@
-import { useState } from 'react';
-import type { Product } from './types/product';
+import { useEffect, useState } from 'react';
+import type { Category, Product } from './types/product';
+import { productService } from './services/api';
 import { ProductCard } from './components/ProductCard';
 
+const fetchCatalogData = () =>
+  Promise.all([productService.getProducts(), productService.getCategories()]);
+
 export default function App() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [cartCount, setCartCount] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
   const [lastAddedMessage, setLastAddedMessage] = useState<string | null>(null);
 
-  const [mockProducts] = useState<Product[]>([
-    {
-      _id: 'prod-001',
-      name: 'เสื้อช็อปปฏิบัติการ UDVC',
-      price: 350,
-      description: 'เนื้อผ้าคอตตอนคุณภาพดี ระบายความร้อน เหมาะสำหรับงานช่างและคอมพิวเตอร์',
-      category: { _id: 'cat-apparel', name: 'เครื่องแต่งกาย' },
-      image: 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=500',
-      stock: 25
-    },
-    {
-      _id: 'prod-002',
-      name: 'สมุดบันทึกแล็บไอที 2026',
-      price: 60,
-      description: 'กระดาษถนอมสายตา 100 แผ่น พร้อมตารางสรุปไวยากรณ์ TypeScript',
-      category: { _id: 'cat-stationery', name: 'อุปกรณ์การเรียน' },
-      image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500',
-      stock: 50
-    },
-    {
-      _id: 'prod-003',
-      name: 'เมาส์ไร้สายสำหรับเขียนโค้ด',
-      price: 590,
-      description: 'ดีไซน์จับถนัดมือ เสียงคลิกเงียบ เชื่อมต่อได้ทั้ง Bluetooth และ USB Receiver',
-      category: { _id: 'cat-tech', name: 'อุปกรณ์ไอที' },
-      image: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=500',
-      stock: 15
-    }
-  ]);
+  const runCatalogLoad = (isCancelled: () => boolean = () => false) => {
+    fetchCatalogData()
+      .then(([prods, cats]) => {
+        if (!isCancelled()) {
+          setProducts(prods);
+          setCategories(cats);
+        }
+      })
+      .catch((err) => {
+        if (!isCancelled()) {
+          const message = err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลสินค้าได้';
+          setError(message);
+        }
+      })
+      .finally(() => {
+        if (!isCancelled()) {
+          setLoading(false);
+        }
+      });
+  };
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    runCatalogLoad();
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    runCatalogLoad(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleAddToCart = (product: Product, quantity: number) => {
     setCartCount((prev) => prev + quantity);
@@ -46,7 +59,7 @@ export default function App() {
   };
 
   return (
-    <div style={{ maxWidth: '960px', margin: '32px auto', padding: '24px' }}>
+    <div style={{ maxWidth: '1040px', margin: '0 auto', padding: '24px' }}>
       <header
         style={{
           display: 'flex',
@@ -61,10 +74,11 @@ export default function App() {
       >
         <div>
           <h1 style={{ color: '#1e3a8a', margin: 0, fontSize: '1.75rem' }}>
-            🏬 Campus Shop Interactivity
+            🏬 สินค้าจริงจาก api.kruoh.dev
           </h1>
           <p style={{ color: '#64748b', margin: '6px 0 0', fontSize: '0.92rem' }}>
-            พัฒนาโดย นายธนกร กลีบใบ (69409010902) • สัปดาห์ที่ 5: State Management &amp; QuantityCounter
+            พบสินค้าทั้งสิ้น {products.length} รายการ
+            {categories.length > 0 && ` จากหมวดหมู่: ${categories.map((c) => c.name).join(', ')}`}
           </p>
         </div>
 
@@ -99,23 +113,70 @@ export default function App() {
         </div>
       )}
 
-      <main>
+      {loading && (
+        <div style={{ textAlign: 'center', padding: '60px 0', color: '#64748b' }}>
+          <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>⏳</div>
+          <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>
+            กำลังเชื่อมต่อ api.kruoh.dev และดึงข้อมูลสินค้า...
+          </p>
+        </div>
+      )}
+
+      {error && (
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-            gap: '22px'
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            padding: '16px 20px',
+            borderRadius: '10px',
+            color: '#dc2626',
+            marginBottom: '24px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '12px'
           }}
         >
-          {mockProducts.map((product) => (
-            <ProductCard
-              key={product._id}
-              product={product}
-              onAddToCart={handleAddToCart}
-            />
-          ))}
+          <span>
+            <strong>เกิดข้อผิดพลาด:</strong> {error}
+          </span>
+          <button
+            type="button"
+            onClick={handleRetry}
+            style={{
+              padding: '8px 16px',
+              background: '#dc2626',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 600
+            }}
+          >
+            ลองใหม่อีกครั้ง
+          </button>
         </div>
-      </main>
+      )}
+
+      {!loading && !error && (
+        <main>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: '22px'
+            }}
+          >
+            {products.map((product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+                onAddToCart={handleAddToCart}
+              />
+            ))}
+          </div>
+        </main>
+      )}
     </div>
   );
 }

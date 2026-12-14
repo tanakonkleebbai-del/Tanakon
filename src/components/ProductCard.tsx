@@ -12,19 +12,21 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onAddToCart }) => {
   const [quantity, setQuantity] = useState(1);
   const fallbackImg = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500';
-  const maxQuantity = product.stock ?? 99;
+  const imageSrc = product.image || product.images?.[0] || fallbackImg;
+  const maxQuantity = Math.max(1, product.stock ?? 99);
+  const categorySource = product.category ?? product.categoryId;
   const categoryName =
-    typeof product.category === 'object' && product.category !== null
-      ? product.category.name
-      : typeof product.category === 'string' && product.category.trim() !== ''
-        ? product.category
+    typeof categorySource === 'object' && categorySource !== null
+      ? categorySource.name
+      : typeof categorySource === 'string' && categorySource.trim() !== ''
+        ? categorySource
         : 'ทั่วไป';
 
   return (
     <article className="product-card" id={`product-${product._id}`}>
       <div className="product-card-image-wrap">
         <img
-          src={product.image || fallbackImg}
+          src={imageSrc}
           alt={product.name}
           className="product-card-image"
           loading="lazy"
