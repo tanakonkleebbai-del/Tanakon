@@ -15,4 +15,21 @@ export interface Product {
   image?: string;
   images?: string[];
   stock?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
+}
+
+// โครงสร้างมาตรฐาน ApiResponse ของ api.kruoh.dev
+export interface ApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+  pagination?: Pagination;
 }
